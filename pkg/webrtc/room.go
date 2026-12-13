@@ -39,6 +39,8 @@ func RoomConn(c *websocket.Conn, p *Peers) {
 			Conn:  c,
 			Mutex: sync.Mutex{},
 		}}
+	stopHeartbeat := startWebsocketHeartbeat(c, newPeer.Websocket)
+	defer stopHeartbeat()
 
 	// Add our new PeerConnection to global list
 	p.ListLock.Lock()

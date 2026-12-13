@@ -181,6 +181,56 @@ func (t *ThreadSafeWriter) WriteJSON(v interface{}) error {
 	return t.Conn.WriteJSON(v)
 }
 
+func (t *ThreadSafeWriter) WriteMessage(messageType int, data []byte) error {
+	t.Mutex.Lock()
+	defer t.Mutex.Unlock()
+	defer t.Conn.SetWriteDeadline(time.Time{})
+
+	if err := t.Conn.SetWriteDeadline(time.Now().Add(3 * time.Second)); err != nil {
+		return err
+	}
+
+	return t.Conn.WriteMessage(messageType, data)
+}
+
+// startWebsocketHeartbeat detects peers whose browser, network, or proxy
+// disappears without completing a WebSocket close handshake.
+func startWebsocketHeartbeat(c *websocket.Conn, writer *ThreadSafeWriter) func() {
+	const (
+		pongWait   = 15 * time.Second
+		pingPeriod = 5 * time.Second
+	)
+
+	stop := make(chan struct{})
+	var stopOnce sync.Once
+
+	_ = c.SetReadDeadline(time.Now().Add(pongWait))
+	c.SetPongHandler(func(string) error {
+		return c.SetReadDeadline(time.Now().Add(pongWait))
+	})
+
+	go func() {
+		ticker := time.NewTicker(pingPeriod)
+		defer ticker.Stop()
+
+		for {
+			select {
+			case <-ticker.C:
+				if err := writer.WriteMessage(websocket.PingMessage, nil); err != nil {
+					_ = c.Close()
+					return
+				}
+			case <-stop:
+				return
+			}
+		}
+	}()
+
+	return func() {
+		stopOnce.Do(func() { close(stop) })
+	}
+}
+
 func (p *Peers) AddTrack(t *webrtc.TrackRemote) *webrtc.TrackLocalStaticRTP {
 
 	p.ListLock.Lock()

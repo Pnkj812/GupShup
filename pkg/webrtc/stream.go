@@ -38,6 +38,8 @@ func StreamConn(c *websocket.Conn, p *Peers) {
 			Conn:  c,
 			Mutex: sync.Mutex{},
 		}}
+	stopHeartbeat := startWebsocketHeartbeat(c, newPeer.Websocket)
+	defer stopHeartbeat()
 
 	p.ListLock.Lock()
 	p.Connections = append(p.Connections, newPeer)
