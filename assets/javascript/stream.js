@@ -1,3 +1,5 @@
+let streamPageIsLeaving = false;
+
 function connectStream() {
 	document.getElementById('peers').style.display = 'block'
 	document.getElementById('chat').style.display = 'flex'
@@ -75,6 +77,14 @@ let pc = new RTCPeerConnection({
 	}
 
 	let ws = new WebSocket(StreamWebsocketAddr)
+	const closeOnPageExit = function () {
+		streamPageIsLeaving = true
+		if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+			ws.close(1000, "page closed")
+		}
+	}
+	window.addEventListener('pagehide', closeOnPageExit, { once: true })
+
 	pc.onicecandidate = e => {
 		if (!e.candidate) {
 			return
@@ -91,6 +101,7 @@ let pc = new RTCPeerConnection({
 	})
 
 	ws.onclose = function (evt) {
+		window.removeEventListener('pagehide', closeOnPageExit)
 		console.log("websocket has closed")
 		pc.close();
 		pc = null;
@@ -100,9 +111,11 @@ let pc = new RTCPeerConnection({
 		}
 		document.getElementById('noonestream').style.display = 'none'
 		document.getElementById('nocon').style.display = 'flex'
-		setTimeout(function () {
-			connectStream();
-		}, 1000);
+		if (!streamPageIsLeaving) {
+			setTimeout(function () {
+				connectStream();
+			}, 1000);
+		}
 	}
 
 	ws.onmessage = function (evt) {
