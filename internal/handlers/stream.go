@@ -89,7 +89,13 @@ func viewerConn(c *websocket.Conn, p *w.Peers) {
 			if err != nil {
 				return
 			}
-			w.Write([]byte(fmt.Sprintf("%d", len(p.Connections))))
+			if _, err := w.Write([]byte(fmt.Sprintf("%d", p.ConnectionCount()))); err != nil {
+				w.Close()
+				return
+			}
+			if err := w.Close(); err != nil {
+				return
+			}
 		}
 	}
 }

@@ -141,6 +141,33 @@ type ThreadSafeWriter struct {
 	Mutex sync.Mutex
 }
 
+// ConnectionCount returns a consistent snapshot of the active peer count.
+func (p *Peers) ConnectionCount() int {
+	p.ListLock.RLock()
+	defer p.ListLock.RUnlock()
+
+	return len(p.Connections)
+}
+
+// RemoveConnection removes a peer immediately when its signalling WebSocket
+// disconnects. Waiting for Pion's asynchronous Closed event leaves stale peers
+// in the list and makes the viewer count incorrect until the page is reloaded.
+func (p *Peers) RemoveConnection(peerConnection *webrtc.PeerConnection) bool {
+	p.ListLock.Lock()
+	defer p.ListLock.Unlock()
+
+	for i := range p.Connections {
+		if p.Connections[i].PeerConnection != peerConnection {
+			continue
+		}
+
+		p.Connections = append(p.Connections[:i], p.Connections[i+1:]...)
+		return true
+	}
+
+	return false
+}
+
 func (t *ThreadSafeWriter) WriteJSON(v interface{}) error {
 
 	t.Mutex.Lock()

@@ -21,7 +21,6 @@ func StreamConn(c *websocket.Conn, p *Peers) {
 		log.Print(err)
 		return
 	}
-	defer peerConnection.Close()
 
 	for _, typ := range []webrtc.RTPCodecType{webrtc.RTPCodecTypeVideo, webrtc.RTPCodecTypeAudio} {
 		if _, err := peerConnection.AddTransceiverFromKind(typ, webrtc.RTPTransceiverInit{
@@ -43,7 +42,15 @@ func StreamConn(c *websocket.Conn, p *Peers) {
 	p.Connections = append(p.Connections, newPeer)
 	p.ListLock.Unlock()
 
-	log.Println(p.Connections)
+	defer func() {
+		removed := p.RemoveConnection(peerConnection)
+		if err := peerConnection.Close(); err != nil {
+			log.Print(err)
+		}
+		if removed {
+			p.SignalPeerConnections()
+		}
+	}()
 
 	peerConnection.OnICECandidate(func(i *webrtc.ICECandidate) {
 		if i == nil {
@@ -66,12 +73,10 @@ func StreamConn(c *websocket.Conn, p *Peers) {
 
 	peerConnection.OnConnectionStateChange(func(pp webrtc.PeerConnectionState) {
 		switch pp {
-		case webrtc.PeerConnectionStateFailed:
-			if err := peerConnection.Close(); err != nil {
+		case webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
+			if err := c.Close(); err != nil {
 				log.Print(err)
 			}
-		case webrtc.PeerConnectionStateClosed:
-			p.SignalPeerConnections()
 		}
 	})
 

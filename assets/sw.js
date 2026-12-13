@@ -1,5 +1,8 @@
+const STATIC_CACHE = 'gupshup-static-v2';
+
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open('static').then(cache => {
+  self.skipWaiting();
+  e.waitUntil(caches.open(STATIC_CACHE).then(cache => {
     return cache.addAll([
       '/favicon.ico',
       '/icon.png',
@@ -17,6 +20,16 @@ self.addEventListener('install', e => {
       '/stylesheets/bulma/css/bulma.min.css'
     ])
   }))
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys
+        .filter(key => key !== STATIC_CACHE)
+        .map(key => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener('fetch', (e) => {
