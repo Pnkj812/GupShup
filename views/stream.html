@@ -1,0 +1,66 @@
+{{ if .NoStream }}
+
+<div id="nostream">
+  <div class="empty-state">
+    <div class="empty-state-icon">📡</div>
+    <h3>No stream found</h3>
+    <p>This stream link is inactive. Ask the host to start their session.</p>
+    <br>
+    <a href="/" class="btn btn-outline btn-sm">← Back Home</a>
+  </div>
+</div>
+
+{{ else }}
+
+{{ template "partials/chat" . }}
+
+<div class="container">
+
+  <!-- Stream Header -->
+  <div class="room-header">
+    <div>
+      <div class="room-title">📡 Live Stream</div>
+      <div class="room-meta">Viewer Mode — watch only</div>
+    </div>
+    <div class="room-actions">
+      <div class="viewer-bar">
+        <span class="live-badge">LIVE</span>
+        <span id="viewer-count">0</span> watching
+      </div>
+    </div>
+  </div>
+
+  <div id="peers">
+    <div id="videos">
+
+      <div id="noonestream" class="notif">
+        <div class="empty-state">
+          <div class="empty-state-icon">⏳</div>
+          <h3>Waiting for streamer</h3>
+          <p>The host hasn't started yet. This page will update automatically.</p>
+        </div>
+      </div>
+
+      <div id="nocon" class="notif" style="display:none;">
+        <div class="empty-state">
+          <div class="empty-state-icon">⚡</div>
+          <h3>Connection closed</h3>
+          <p>Reconnecting…</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let StreamWebsocketAddr  = "{{.StreamWebsocketAddr}}"
+  let ChatWebsocketAddr    = "{{.ChatWebsocketAddr}}"
+  let ViewerWebsocketAddr  = "{{.ViewerWebsocketAddr}}"
+</script>
+<script src="/javascript/stream.js"></script>
+<script src="/javascript/chat.js"></script>
+<script src="/javascript/viewer.js"></script>
+
+{{ end }}

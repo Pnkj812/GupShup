@@ -1,0 +1,134 @@
+{{ template "partials/chat" . }}
+
+<div class="container">
+
+  <!-- Room Header -->
+  <div class="room-header">
+    <div>
+      <div class="room-title">🎥 Video Room</div>
+      <div class="room-meta" id="room-id-display">Connecting…</div>
+    </div>
+    <div class="room-actions">
+
+      <!-- Viewer count -->
+      <div class="viewer-bar">
+        <span class="live-badge">LIVE</span>
+        <span id="viewer-count">0</span> viewers
+      </div>
+
+      <!-- Copy room link -->
+      <div class="copy-combo" id="room-link-combo">
+        <input type="text" id="room-link-input" value="{{ .RoomLink }}" readonly>
+        <button onclick="copyRoomLink()">COPY</button>
+      </div>
+
+      <!-- Stream link button -->
+      <a href="{{ .StreamLink }}" target="_blank" class="btn btn-outline btn-sm">
+        📡 Stream View
+      </a>
+
+
+	   
+                            <a href="/" class="button is-danger">Leave Room</a>
+               
+    </div>
+  </div>
+
+  <!-- Permission denied -->
+  <div id="noperm">
+    <div class="empty-state">
+      <div class="empty-state-icon">🚫</div>
+      <h3>Camera or microphone blocked</h3>
+      <p>Allow browser access to your camera and mic, or join as a <a href="{{ .StreamLink }}" style="color:var(--primary)">stream viewer</a>.</p>
+    </div>
+  </div>
+
+  <!-- Video grid -->
+  <div id="peers">
+    <div id="videos">
+      <!-- Local video slot -->
+      <div class="peer" id="local-peer">
+        <video id="localVideo" class="mirror" autoplay muted playsinline></video>
+        <div class="peer-label">You</div>
+        <div class="video-options">
+          <button class="video-opt-btn" id="btn-mute-audio" title="Toggle mic">🎤</button>
+          <button class="video-opt-btn" id="btn-mute-video" title="Toggle camera">📷</button>
+        </div>
+      </div>
+
+      <!-- No peers state -->
+      <div id="noone" class="notif">
+        <div class="empty-state">
+          <div class="empty-state-icon">👋</div>
+          <h3>You're the only one here</h3>
+          <p>Share your room link to invite someone.</p>
+          <br>
+          <button class="btn btn-primary btn-sm" onclick="copyRoomLink()">Copy Invite Link</button>
+        </div>
+      </div>
+
+
+      <!-- Connection lost state -->
+      <div id="nocon" class="notif" style="display:none;">
+        <div class="empty-state">
+          <div class="empty-state-icon">⚡</div>
+          <h3>Connection closed</h3>
+          <p>Reconnecting automatically…</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast-copied" id="toast">Copied!</div>
+
+<script>
+  let RoomWebsocketAddr   = "{{.RoomWebsocketAddr}}"
+  let ChatWebsocketAddr   = "{{.ChatWebsocketAddr}}"
+  let ViewerWebsocketAddr = "{{.ViewerWebsocketAddr}}"
+
+  // Show room ID in meta
+  const url = "{{.RoomLink}}"
+  const parts = url.split('/')
+  document.getElementById('room-id-display').textContent = 'Room · ' + parts[parts.length - 1].slice(0, 8) + '…'
+  document.getElementById('room-link-input').value = url
+
+  function copyRoomLink() {
+    navigator.clipboard.writeText(url).catch(() => {})
+    const t = document.getElementById('toast')
+    t.classList.add('show')
+    setTimeout(() => t.classList.remove('show'), 1800)
+  }
+
+  // Mute controls
+  let audioMuted = false, videoMuted = false
+  let localStream = null
+
+  window.onLocalStream = function(stream) {
+    localStream = stream
+  }
+
+  document.getElementById('btn-mute-audio').onclick = function() {
+    if (!localStream) return
+    audioMuted = !audioMuted
+    localStream.getAudioTracks().forEach(t => t.enabled = !audioMuted)
+    this.style.color = audioMuted ? 'var(--danger)' : ''
+    this.style.borderColor = audioMuted ? 'var(--danger)' : ''
+    this.textContent = audioMuted ? '🔇' : '🎤'
+  }
+
+  document.getElementById('btn-mute-video').onclick = function() {
+    if (!localStream) return
+    videoMuted = !videoMuted
+    localStream.getVideoTracks().forEach(t => t.enabled = !videoMuted)
+    this.style.color = videoMuted ? 'var(--danger)' : ''
+    this.style.borderColor = videoMuted ? 'var(--danger)' : ''
+    this.textContent = videoMuted ? '🚫' : '📷'
+  }
+</script>
+<script src="/javascript/peer.js"></script>
+<script src="/javascript/chat.js"></script>
+<script src="/javascript/viewer.js"></script>
+<script src="//cdn.jsdelivr.net/npm/sweetalert2@11"></script>
