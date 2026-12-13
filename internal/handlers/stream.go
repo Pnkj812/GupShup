@@ -3,7 +3,6 @@ package handlers
 import (
 	"fmt"
 	w "gupshup/pkg/webrtc"
-	"os"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -19,9 +18,9 @@ func Stream(c *fiber.Ctx) error { // serves the streaming page fr the users if i
 		return nil
 	}
 
-	ws := "ws" // create websocket
-	if os.Getenv("ENVIRONMENT") == "PRODUCTION" {
-		ws = "wss" // secure web socket for prodduction
+	ws := "ws"
+	if c.Protocol() == "https" {
+		ws = "wss"
 	}
 
 	// 	ws → normal WebSocket (development)

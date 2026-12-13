@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"gupshup/pkg/chat"
 	w "gupshup/pkg/webrtc"
-	"os"
 	"time"
 
 	guuid "github.com/google/uuid"
@@ -28,10 +27,9 @@ func Room(c *fiber.Ctx) error {
 		return nil
 	}
 
-	ws := "ws" // normal websocket in dev env
-
-	if os.Getenv("ENVIRONMENT") == "PRODUCTION" {
-		ws = "wss" // web socket secure with https in production
+	ws := "ws"
+	if c.Protocol() == "https" {
+		ws = "wss"
 	}
 
 	uuid, suuid, _ := createOrGetRoom(uuid)
