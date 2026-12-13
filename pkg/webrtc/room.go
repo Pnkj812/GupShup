@@ -33,7 +33,8 @@ func RoomConn(c *websocket.Conn, p *Peers) {
 	}
 
 	newPeer := PeerConnectionState{
-		PeerConnection: peerConnection,
+		PeerConnection:   peerConnection,
+		NeedsNegotiation: true,
 		Websocket: &ThreadSafeWriter{
 			Conn:  c,
 			Mutex: sync.Mutex{},
@@ -142,6 +143,8 @@ func RoomConn(c *websocket.Conn, p *Peers) {
 				log.Println(err)
 				return
 			}
+
+			p.SignalPeerConnections()
 		}
 	}
 }

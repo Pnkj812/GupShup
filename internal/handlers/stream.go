@@ -85,6 +85,9 @@ func viewerConn(c *websocket.Conn, p *w.Peers) {
 	for {
 		select {
 		case <-ticker.C:
+			if err := c.SetWriteDeadline(time.Now().Add(3 * time.Second)); err != nil {
+				return
+			}
 			w, err := c.Conn.NextWriter(websocket.TextMessage)
 			if err != nil {
 				return

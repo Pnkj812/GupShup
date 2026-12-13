@@ -116,17 +116,8 @@ func RoomViewerWebsocket(c *websocket.Conn) {
 		return
 	}
 
-	w.RoomsLock.Lock()
-
-	if peer, ok := w.Rooms[uuid]; ok { // comma ok syntax
-
-		w.RoomsLock.Unlock()
-		roomViewerConn(c, peer.Peers)
-		return
-
-	}
-
-	w.RoomsLock.Unlock()
+	_, _, room := createOrGetRoom(uuid)
+	roomViewerConn(c, room.Peers)
 }
 
 func roomViewerConn(c *websocket.Conn, p *w.Peers) {
@@ -141,6 +132,9 @@ func roomViewerConn(c *websocket.Conn, p *w.Peers) {
 	for {
 		select {
 		case <-ticker.C:
+			if err := c.SetWriteDeadline(time.Now().Add(3 * time.Second)); err != nil {
+				return
+			}
 			w, err := c.Conn.NextWriter(websocket.TextMessage) // creates a websocket writer to send a msg
 			if err != nil {
 				return
