@@ -94,9 +94,17 @@ function connect(stream) {
     stream.getTracks().forEach(track => pc.addTrack(track, stream));
 
     let ws = new WebSocket(RoomWebsocketAddr);
+    let remoteDescriptionSet = false;
+    let answerSent = false;
+    const pendingRemoteCandidates = [];
+    const pendingLocalCandidates = [];
 
     pc.onicecandidate = e => {
         if (!e.candidate) return;
+        if (!answerSent || ws.readyState !== WebSocket.OPEN) {
+            pendingLocalCandidates.push(e.candidate);
+            return;
+        }
         ws.send(JSON.stringify({ event: 'candidate', data: JSON.stringify(e.candidate) }));
     };
 
@@ -113,25 +121,47 @@ function connect(stream) {
         setTimeout(function () { connect(stream); }, 1000);
     };
 
-    ws.onmessage = function (evt) {
-        let msg = JSON.parse(evt.data);
-        if (!msg) return console.log('failed to parse msg');
+    ws.onmessage = async function (evt) {
+        try {
+            const msg = JSON.parse(evt.data);
+            if (!msg) return console.log('failed to parse msg');
 
-        switch (msg.event) {
-            case 'offer':
-                let offer = JSON.parse(msg.data);
-                if (!offer) return console.log('failed to parse offer');
-                pc.setRemoteDescription(offer);
-                pc.createAnswer().then(answer => {
-                    pc.setLocalDescription(answer);
+            switch (msg.event) {
+                case 'offer': {
+                    const offer = JSON.parse(msg.data);
+                    if (!offer) return console.log('failed to parse offer');
+
+                    await pc.setRemoteDescription(offer);
+                    remoteDescriptionSet = true;
+
+                    while (pendingRemoteCandidates.length) {
+                        await pc.addIceCandidate(pendingRemoteCandidates.shift());
+                    }
+
+                    const answer = await pc.createAnswer();
+                    await pc.setLocalDescription(answer);
                     ws.send(JSON.stringify({ event: 'answer', data: JSON.stringify(answer) }));
-                });
-                return;
+                    answerSent = true;
 
-            case 'candidate':
-                let candidate = JSON.parse(msg.data);
-                if (!candidate) return;
-                pc.addIceCandidate(candidate);
+                    while (pendingLocalCandidates.length) {
+                        const candidate = pendingLocalCandidates.shift();
+                        ws.send(JSON.stringify({ event: 'candidate', data: JSON.stringify(candidate) }));
+                    }
+                    return;
+                }
+
+                case 'candidate': {
+                    const candidate = JSON.parse(msg.data);
+                    if (!candidate) return;
+                    if (!remoteDescriptionSet) {
+                        pendingRemoteCandidates.push(candidate);
+                        return;
+                    }
+                    await pc.addIceCandidate(candidate);
+                }
+            }
+        } catch (error) {
+            console.error('signalling error:', error);
         }
     };
 
