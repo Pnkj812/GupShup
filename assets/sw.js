@@ -1,4 +1,4 @@
-const STATIC_CACHE = 'gupshup-static-v3';
+const STATIC_CACHE = 'gupshup-static-v4';
 
 self.addEventListener('install', e => {
   self.skipWaiting();

@@ -91,28 +91,28 @@ var turnConfig = webrtc.Configuration{
 		},
 		{
 			URLs: []string{
-				"turn:global.relay.metered.ca:80",
+				"turn:standard.relay.metered.ca:80",
 			},
 			Username:   os.Getenv("TURN_USERNAME"),
 			Credential: os.Getenv("TURN_PASSWORD"),
 		},
 		{
 			URLs: []string{
-				"turn:global.relay.metered.ca:80?transport=tcp",
+				"turn:standard.relay.metered.ca:80?transport=tcp",
 			},
 			Username:   os.Getenv("TURN_USERNAME"),
 			Credential: os.Getenv("TURN_PASSWORD"),
 		},
 		{
 			URLs: []string{
-				"turn:global.relay.metered.ca:443",
+				"turn:standard.relay.metered.ca:443",
 			},
 			Username:   os.Getenv("TURN_USERNAME"),
 			Credential: os.Getenv("TURN_PASSWORD"),
 		},
 		{
 			URLs: []string{
-				"turns:global.relay.metered.ca:443?transport=tcp",
+				"turns:standard.relay.metered.ca:443?transport=tcp",
 			},
 			Username:   os.Getenv("TURN_USERNAME"),
 			Credential: os.Getenv("TURN_PASSWORD"),
