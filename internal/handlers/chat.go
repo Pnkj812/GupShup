@@ -30,7 +30,14 @@ func RoomChatWebsocket(c *websocket.Conn) { // connect the user to chat for a sp
 		return
 	}
 
-	_, _, room := createOrGetRoom(uuid)
+	w.RoomsLock.Lock() // for the chat room , find room safely using a lock
+	// now only one goutine can access room
+	room := w.Rooms[uuid] // each room has its own uuid in the chat logic
+	w.RoomsLock.Unlock()
+
+	if room == nil {
+		return
+	}
 
 	if room.Hub == nil {
 		return

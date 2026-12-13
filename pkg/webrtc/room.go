@@ -22,6 +22,7 @@ func RoomConn(c *websocket.Conn, p *Peers) {
 		log.Print(err)
 		return
 	}
+	defer peerConnection.Close()
 
 	for _, typ := range []webrtc.RTPCodecType{webrtc.RTPCodecTypeVideo, webrtc.RTPCodecTypeAudio} {
 		if _, err := peerConnection.AddTransceiverFromKind(typ, webrtc.RTPTransceiverInit{
@@ -33,29 +34,18 @@ func RoomConn(c *websocket.Conn, p *Peers) {
 	}
 
 	newPeer := PeerConnectionState{
-		PeerConnection:   peerConnection,
-		NeedsNegotiation: true,
+		PeerConnection: peerConnection,
 		Websocket: &ThreadSafeWriter{
 			Conn:  c,
 			Mutex: sync.Mutex{},
 		}}
-	stopHeartbeat := startWebsocketHeartbeat(c, newPeer.Websocket)
-	defer stopHeartbeat()
 
 	// Add our new PeerConnection to global list
 	p.ListLock.Lock()
 	p.Connections = append(p.Connections, newPeer)
 	p.ListLock.Unlock()
 
-	defer func() {
-		removed := p.RemoveConnection(peerConnection)
-		if err := peerConnection.Close(); err != nil {
-			log.Print(err)
-		}
-		if removed {
-			p.SignalPeerConnections()
-		}
-	}()
+	log.Println(p.Connections)
 
 	// Trickle ICE. Emit server candidate to client
 	peerConnection.OnICECandidate(func(i *webrtc.ICECandidate) {
@@ -80,12 +70,12 @@ func RoomConn(c *websocket.Conn, p *Peers) {
 	// If PeerConnection is closed remove it from global list
 	peerConnection.OnConnectionStateChange(func(pp webrtc.PeerConnectionState) {
 		switch pp {
-		case webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
-			// End the signalling read loop so deferred cleanup removes this peer
-			// from the room immediately.
-			if err := c.Close(); err != nil {
+		case webrtc.PeerConnectionStateFailed:
+			if err := peerConnection.Close(); err != nil {
 				log.Print(err)
 			}
+		case webrtc.PeerConnectionStateClosed:
+			p.SignalPeerConnections()
 		}
 	})
 
@@ -145,8 +135,6 @@ func RoomConn(c *websocket.Conn, p *Peers) {
 				log.Println(err)
 				return
 			}
-
-			p.SignalPeerConnections()
 		}
 	}
 }

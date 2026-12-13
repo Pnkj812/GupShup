@@ -1,5 +1,3 @@
-let streamPageIsLeaving = false;
-
 function connectStream() {
 	document.getElementById('peers').style.display = 'block'
 	document.getElementById('chat').style.display = 'flex'
@@ -11,22 +9,22 @@ let pc = new RTCPeerConnection({
       urls: "stun:stun.relay.metered.ca:80"
     },
     {
-      urls: "turn:standard.relay.metered.ca:80",
+      urls: "turn:global.relay.metered.ca:80",
       username: "141ab927b7c2666557a782fb",
       credential: "sLTCAAKNcb0NsJg+"
     },
     {
-      urls: "turn:standard.relay.metered.ca:80?transport=tcp",
+      urls: "turn:global.relay.metered.ca:80?transport=tcp",
       username: "141ab927b7c2666557a782fb",
       credential: "sLTCAAKNcb0NsJg+"
     },
     {
-      urls: "turn:standard.relay.metered.ca:443",
+      urls: "turn:global.relay.metered.ca:443",
       username: "141ab927b7c2666557a782fb",
       credential: "sLTCAAKNcb0NsJg+"
     },
     {
-      urls: "turns:standard.relay.metered.ca:443?transport=tcp",
+      urls: "turns:global.relay.metered.ca:443?transport=tcp",
       username: "141ab927b7c2666557a782fb",
       credential: "sLTCAAKNcb0NsJg+"
     }
@@ -77,14 +75,6 @@ let pc = new RTCPeerConnection({
 	}
 
 	let ws = new WebSocket(StreamWebsocketAddr)
-	const closeOnPageExit = function () {
-		streamPageIsLeaving = true
-		if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
-			ws.close(1000, "page closed")
-		}
-	}
-	window.addEventListener('pagehide', closeOnPageExit, { once: true })
-
 	pc.onicecandidate = e => {
 		if (!e.candidate) {
 			return
@@ -101,7 +91,6 @@ let pc = new RTCPeerConnection({
 	})
 
 	ws.onclose = function (evt) {
-		window.removeEventListener('pagehide', closeOnPageExit)
 		console.log("websocket has closed")
 		pc.close();
 		pc = null;
@@ -111,11 +100,9 @@ let pc = new RTCPeerConnection({
 		}
 		document.getElementById('noonestream').style.display = 'none'
 		document.getElementById('nocon').style.display = 'flex'
-		if (!streamPageIsLeaving) {
-			setTimeout(function () {
-				connectStream();
-			}, 1000);
-		}
+		setTimeout(function () {
+			connectStream();
+		}, 1000);
 	}
 
 	ws.onmessage = function (evt) {

@@ -1,5 +1,3 @@
-let pageIsLeaving = false;
-
 function copyToClipboard(text) {
     if (navigator.clipboard) {
         return navigator.clipboard.writeText(text);
@@ -39,22 +37,22 @@ function connect(stream) {
         iceServers: [
             { urls: "stun:stun.relay.metered.ca:80" },
             {
-                urls: "turn:standard.relay.metered.ca:80",
+                urls: "turn:global.relay.metered.ca:80",
                 username: "141ab927b7c2666557a782fb",
                 credential: "sLTCAAKNcb0NsJg+"
             },
             {
-                urls: "turn:standard.relay.metered.ca:80?transport=tcp",
+                urls: "turn:global.relay.metered.ca:80?transport=tcp",
                 username: "141ab927b7c2666557a782fb",
                 credential: "sLTCAAKNcb0NsJg+"
             },
             {
-                urls: "turn:standard.relay.metered.ca:443",
+                urls: "turn:global.relay.metered.ca:443",
                 username: "141ab927b7c2666557a782fb",
                 credential: "sLTCAAKNcb0NsJg+"
             },
             {
-                urls: "turns:standard.relay.metered.ca:443?transport=tcp",
+                urls: "turns:global.relay.metered.ca:443?transport=tcp",
                 username: "141ab927b7c2666557a782fb",
                 credential: "sLTCAAKNcb0NsJg+"
             }
@@ -96,14 +94,6 @@ function connect(stream) {
     stream.getTracks().forEach(track => pc.addTrack(track, stream));
 
     let ws = new WebSocket(RoomWebsocketAddr);
-    const closeOnPageExit = function () {
-        pageIsLeaving = true;
-        if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
-            ws.close(1000, "page closed");
-        }
-    };
-    window.addEventListener('pagehide', closeOnPageExit, { once: true });
-
     let remoteDescriptionSet = false;
     let answerSent = false;
     const pendingRemoteCandidates = [];
@@ -121,7 +111,6 @@ function connect(stream) {
     ws.addEventListener('error', function (event) { console.log('ws error:', event); });
 
     ws.onclose = function () {
-        window.removeEventListener('pagehide', closeOnPageExit);
         console.log("websocket closed");
         pc.close();
         pc = null;
@@ -129,9 +118,7 @@ function connect(stream) {
         while (pr.childElementCount > 2) pr.lastChild.remove();
         document.getElementById('noone').style.display = 'none';
         document.getElementById('nocon').style.display = 'flex';
-        if (!pageIsLeaving) {
-            setTimeout(function () { connect(stream); }, 1000);
-        }
+        setTimeout(function () { connect(stream); }, 1000);
     };
 
     ws.onmessage = async function (evt) {

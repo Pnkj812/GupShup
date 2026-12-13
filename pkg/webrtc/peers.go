@@ -91,28 +91,28 @@ var turnConfig = webrtc.Configuration{
 		},
 		{
 			URLs: []string{
-				"turn:standard.relay.metered.ca:80",
+				"turn:global.relay.metered.ca:80",
 			},
 			Username:   os.Getenv("TURN_USERNAME"),
 			Credential: os.Getenv("TURN_PASSWORD"),
 		},
 		{
 			URLs: []string{
-				"turn:standard.relay.metered.ca:80?transport=tcp",
+				"turn:global.relay.metered.ca:80?transport=tcp",
 			},
 			Username:   os.Getenv("TURN_USERNAME"),
 			Credential: os.Getenv("TURN_PASSWORD"),
 		},
 		{
 			URLs: []string{
-				"turn:standard.relay.metered.ca:443",
+				"turn:global.relay.metered.ca:443",
 			},
 			Username:   os.Getenv("TURN_USERNAME"),
 			Credential: os.Getenv("TURN_PASSWORD"),
 		},
 		{
 			URLs: []string{
-				"turns:standard.relay.metered.ca:443?transport=tcp",
+				"turns:global.relay.metered.ca:443?transport=tcp",
 			},
 			Username:   os.Getenv("TURN_USERNAME"),
 			Credential: os.Getenv("TURN_PASSWORD"),
@@ -132,9 +132,8 @@ type Peers struct {
 }
 
 type PeerConnectionState struct {
-	PeerConnection   *webrtc.PeerConnection
-	Websocket        *ThreadSafeWriter
-	NeedsNegotiation bool
+	PeerConnection *webrtc.PeerConnection
+	Websocket      *ThreadSafeWriter
 }
 
 type ThreadSafeWriter struct {
@@ -142,93 +141,12 @@ type ThreadSafeWriter struct {
 	Mutex sync.Mutex
 }
 
-// ConnectionCount returns a consistent snapshot of the active peer count.
-func (p *Peers) ConnectionCount() int {
-	p.ListLock.RLock()
-	defer p.ListLock.RUnlock()
-
-	return len(p.Connections)
-}
-
-// RemoveConnection removes a peer immediately when its signalling WebSocket
-// disconnects. Waiting for Pion's asynchronous Closed event leaves stale peers
-// in the list and makes the viewer count incorrect until the page is reloaded.
-func (p *Peers) RemoveConnection(peerConnection *webrtc.PeerConnection) bool {
-	p.ListLock.Lock()
-	defer p.ListLock.Unlock()
-
-	for i := range p.Connections {
-		if p.Connections[i].PeerConnection != peerConnection {
-			continue
-		}
-
-		p.Connections = append(p.Connections[:i], p.Connections[i+1:]...)
-		return true
-	}
-
-	return false
-}
-
 func (t *ThreadSafeWriter) WriteJSON(v interface{}) error {
+
 	t.Mutex.Lock()
 	defer t.Mutex.Unlock()
-	defer t.Conn.SetWriteDeadline(time.Time{})
-
-	if err := t.Conn.SetWriteDeadline(time.Now().Add(3 * time.Second)); err != nil {
-		return err
-	}
 
 	return t.Conn.WriteJSON(v)
-}
-
-func (t *ThreadSafeWriter) WriteMessage(messageType int, data []byte) error {
-	t.Mutex.Lock()
-	defer t.Mutex.Unlock()
-	defer t.Conn.SetWriteDeadline(time.Time{})
-
-	if err := t.Conn.SetWriteDeadline(time.Now().Add(3 * time.Second)); err != nil {
-		return err
-	}
-
-	return t.Conn.WriteMessage(messageType, data)
-}
-
-// startWebsocketHeartbeat detects peers whose browser, network, or proxy
-// disappears without completing a WebSocket close handshake.
-func startWebsocketHeartbeat(c *websocket.Conn, writer *ThreadSafeWriter) func() {
-	const (
-		pongWait   = 15 * time.Second
-		pingPeriod = 5 * time.Second
-	)
-
-	stop := make(chan struct{})
-	var stopOnce sync.Once
-
-	_ = c.SetReadDeadline(time.Now().Add(pongWait))
-	c.SetPongHandler(func(string) error {
-		return c.SetReadDeadline(time.Now().Add(pongWait))
-	})
-
-	go func() {
-		ticker := time.NewTicker(pingPeriod)
-		defer ticker.Stop()
-
-		for {
-			select {
-			case <-ticker.C:
-				if err := writer.WriteMessage(websocket.PingMessage, nil); err != nil {
-					_ = c.Close()
-					return
-				}
-			case <-stop:
-				return
-			}
-		}
-	}()
-
-	return func() {
-		stopOnce.Do(func() { close(stop) })
-	}
 }
 
 func (p *Peers) AddTrack(t *webrtc.TrackRemote) *webrtc.TrackLocalStaticRTP {
@@ -247,9 +165,6 @@ func (p *Peers) AddTrack(t *webrtc.TrackRemote) *webrtc.TrackLocalStaticRTP {
 	}
 
 	p.TrackLocals[t.ID()] = trackLocal
-	for i := range p.Connections {
-		p.Connections[i].NeedsNegotiation = true
-	}
 	return trackLocal
 }
 
@@ -261,130 +176,91 @@ func (p *Peers) RemoveTrack(t *webrtc.TrackLocalStaticRTP) {
 	}()
 
 	delete(p.TrackLocals, t.ID())
-	for i := range p.Connections {
-		p.Connections[i].NeedsNegotiation = true
-	}
 }
 
 func (p *Peers) SignalPeerConnections() {
 	p.ListLock.Lock()
-	retryNeeded := false
+	defer func() {
+		p.ListLock.Unlock()
+		p.DispatchKeyFrame()
+	}()
 
-	removePeer := func(index int, reason error) {
-		peer := p.Connections[index]
-		p.Connections = append(p.Connections[:index], p.Connections[index+1:]...)
-		if reason != nil {
-			log.Printf("removing unresponsive peer: %v", reason)
-		}
-		if err := peer.PeerConnection.Close(); err != nil {
-			log.Printf("closing unresponsive peer: %v", err)
-		}
-	}
-
-	for i := 0; i < len(p.Connections); {
-		peer := p.Connections[i]
-		connectionState := peer.PeerConnection.ConnectionState()
-		if connectionState == webrtc.PeerConnectionStateClosed || connectionState == webrtc.PeerConnectionStateFailed {
-			removePeer(i, nil)
-			continue
-		}
-
-		// A second local offer while the first one is awaiting an answer causes
-		// have-local-offer collisions. Track changes remain queued in Pion and
-		// are negotiated as soon as the answer handler calls this method again.
-		if peer.PeerConnection.SignalingState() != webrtc.SignalingStateStable {
-			i++
-			continue
-		}
-		if !peer.NeedsNegotiation {
-			i++
-			continue
-		}
-
-		existingSenders := map[string]bool{}
-		negotiationFailed := false
-
-		for _, sender := range peer.PeerConnection.GetSenders() {
-			if sender.Track() == nil {
-				continue
+	attemptSync := func() (tryAgain bool) {
+		for i := range p.Connections {
+			if p.Connections[i].PeerConnection.ConnectionState() == webrtc.PeerConnectionStateClosed {
+				p.Connections = append(p.Connections[:i], p.Connections[i+1:]...)
+				log.Println("a", p.Connections)
+				return true
 			}
 
-			existingSenders[sender.Track().ID()] = true
-			if _, ok := p.TrackLocals[sender.Track().ID()]; !ok {
-				if err := peer.PeerConnection.RemoveTrack(sender); err != nil {
-					log.Printf("removing peer track: %v", err)
-					negotiationFailed = true
-					break
+			existingSenders := map[string]bool{}
+			for _, sender := range p.Connections[i].PeerConnection.GetSenders() {
+				if sender.Track() == nil {
+					continue
+				}
+
+				existingSenders[sender.Track().ID()] = true
+
+				if _, ok := p.TrackLocals[sender.Track().ID()]; !ok {
+					if err := p.Connections[i].PeerConnection.RemoveTrack(sender); err != nil {
+						return true
+					}
 				}
 			}
-		}
-		if negotiationFailed {
-			retryNeeded = true
-			i++
-			continue
-		}
 
-		for _, receiver := range peer.PeerConnection.GetReceivers() {
-			if receiver.Track() != nil {
+			for _, receiver := range p.Connections[i].PeerConnection.GetReceivers() {
+				if receiver.Track() == nil {
+					continue
+				}
+
 				existingSenders[receiver.Track().ID()] = true
 			}
-		}
 
-		for trackID := range p.TrackLocals {
-			if _, ok := existingSenders[trackID]; ok {
-				continue
+			for trackID := range p.TrackLocals {
+				if _, ok := existingSenders[trackID]; !ok {
+					if _, err := p.Connections[i].PeerConnection.AddTrack(p.TrackLocals[trackID]); err != nil {
+						return true
+					}
+				}
 			}
-			if _, err := peer.PeerConnection.AddTrack(p.TrackLocals[trackID]); err != nil {
-				log.Printf("adding peer track: %v", err)
-				negotiationFailed = true
-				break
+
+			offer, err := p.Connections[i].PeerConnection.CreateOffer(nil)
+			if err != nil {
+				return true
+			}
+
+			if err = p.Connections[i].PeerConnection.SetLocalDescription(offer); err != nil {
+				return true
+			}
+
+			offerString, err := json.Marshal(offer)
+			if err != nil {
+				return true
+			}
+
+			if err = p.Connections[i].Websocket.WriteJSON(&websocketMessage{
+				Event: "offer",
+				Data:  string(offerString),
+			}); err != nil {
+				return true
 			}
 		}
-		if negotiationFailed {
-			retryNeeded = true
-			i++
-			continue
-		}
 
-		offer, err := peer.PeerConnection.CreateOffer(nil)
-		if err != nil {
-			log.Printf("creating offer: %v", err)
-			retryNeeded = true
-			i++
-			continue
-		}
-		if err = peer.PeerConnection.SetLocalDescription(offer); err != nil {
-			log.Printf("setting local offer: %v", err)
-			retryNeeded = true
-			i++
-			continue
-		}
-
-		offerString, err := json.Marshal(offer)
-		if err != nil {
-			log.Printf("marshalling offer: %v", err)
-			retryNeeded = true
-			i++
-			continue
-		}
-
-		if err = peer.Websocket.WriteJSON(&websocketMessage{
-			Event: "offer",
-			Data:  string(offerString),
-		}); err != nil {
-			removePeer(i, err)
-			continue
-		}
-
-		p.Connections[i].NeedsNegotiation = false
-		i++
+		return
 	}
 
-	p.ListLock.Unlock()
-	p.DispatchKeyFrame()
+	for syncAttempt := 0; ; syncAttempt++ {
+		if syncAttempt == 25 {
+			go func() {
+				time.Sleep(time.Second * 3)
+				p.SignalPeerConnections()
+			}()
+			return
+		}
 
-	if retryNeeded {
-		time.AfterFunc(500*time.Millisecond, p.SignalPeerConnections)
+		if !attemptSync() {
+			break
+		}
 	}
 }
 
