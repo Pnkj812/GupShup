@@ -1,3 +1,7 @@
+# Third-Party Notices
+
+This project includes software originally distributed under the following MIT license:
+
 MIT License
 
 Copyright (c) 2026 Arsh Tiwari
