@@ -61,36 +61,79 @@ function connect(stream) {
         ]
     });
 
-    pc.ontrack = function (event) {
-        if (event.track.kind === 'audio') return;
+    const remoteMedia = new Map();
 
-        var col = document.createElement("div");
-        col.className = "peer";
-
-        var el = document.createElement(event.track.kind);
-        el.srcObject = event.streams[0];
-        el.setAttribute("controls", "true");
-        el.setAttribute("autoplay", "true");
-        el.setAttribute("playsinline", "true");
-        col.appendChild(el);
-
-        var label = document.createElement("div");
-        label.className = "peer-label";
-        label.textContent = "Peer";
-        col.appendChild(label);
-
-        document.getElementById('noone').style.display = 'none';
-        document.getElementById('nocon').style.display = 'none';
-        document.getElementById('videos').appendChild(col);
-
-        event.track.onmute = function () { el.play(); };
-
-        event.streams[0].onremovetrack = ({ track }) => {
-            if (el.parentNode) el.parentNode.remove();
-            if (document.getElementById('videos').childElementCount <= 2) {
-                document.getElementById('noone').style.display = 'flex';
-            }
+    function playWhenAllowed(element) {
+        const attempt = function () {
+            element.play().then(function () {
+                document.removeEventListener('pointerdown', attempt);
+                document.removeEventListener('keydown', attempt);
+            }).catch(function () {
+                // Browsers can block remote audio until the first interaction.
+            });
         };
+        attempt();
+        document.addEventListener('pointerdown', attempt);
+        document.addEventListener('keydown', attempt);
+    }
+
+    function removeRemoteMedia(streamID) {
+        const remote = remoteMedia.get(streamID);
+        if (!remote) return;
+        if (remote.video && remote.video.parentNode) remote.video.parentNode.remove();
+        if (remote.audio && remote.audio.parentNode) remote.audio.parentNode.remove();
+        remoteMedia.delete(streamID);
+        if (document.querySelectorAll('#videos .peer').length <= 1) {
+            document.getElementById('noone').style.display = 'flex';
+        }
+    }
+
+    pc.ontrack = function (event) {
+        const sourceStream = event.streams[0];
+        const streamID = sourceStream ? sourceStream.id : event.track.id;
+        let remote = remoteMedia.get(streamID);
+        if (!remote) {
+            remote = {};
+            remoteMedia.set(streamID, remote);
+        }
+
+        if (event.track.kind === 'audio') {
+            if (!remote.audio) {
+                const audio = document.createElement('audio');
+                audio.autoplay = true;
+                audio.srcObject = new MediaStream([event.track]);
+                document.body.appendChild(audio);
+                remote.audio = audio;
+                playWhenAllowed(audio);
+            }
+        } else if (!remote.video) {
+            const col = document.createElement('div');
+            col.className = 'peer';
+
+            const video = document.createElement('video');
+            video.srcObject = new MediaStream([event.track]);
+            video.autoplay = true;
+            video.playsInline = true;
+            video.muted = true;
+            col.appendChild(video);
+
+            const label = document.createElement('div');
+            label.className = 'peer-label';
+            label.textContent = 'Peer';
+            col.appendChild(label);
+
+            document.getElementById('noone').style.display = 'none';
+            document.getElementById('nocon').style.display = 'none';
+            document.getElementById('videos').appendChild(col);
+            remote.video = col;
+            playWhenAllowed(video);
+        }
+
+        event.track.addEventListener('ended', function () {
+            if (!sourceStream || sourceStream.getTracks().every(track => track.readyState === 'ended')) {
+                removeRemoteMedia(streamID);
+            }
+        });
     };
 
     stream.getTracks().forEach(track => pc.addTrack(track, stream));
@@ -116,6 +159,17 @@ function connect(stream) {
             return;
         }
         ws.send(JSON.stringify({ event: 'candidate', data: JSON.stringify(e.candidate) }));
+    };
+
+    pc.onconnectionstatechange = function () {
+        console.log('peer connection state:', pc.connectionState);
+        if (pc.connectionState === 'connected') {
+            document.getElementById('nocon').style.display = 'none';
+        }
+    };
+
+    pc.onicecandidateerror = function (event) {
+        console.warn('ICE candidate error:', event.errorCode, event.errorText);
     };
 
     ws.addEventListener('error', function (event) { console.log('ws error:', event); });
