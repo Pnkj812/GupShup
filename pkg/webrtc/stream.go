@@ -75,12 +75,16 @@ func StreamConn(c *websocket.Conn, p *Peers) {
 	})
 
 	peerConnection.OnConnectionStateChange(func(pp webrtc.PeerConnectionState) {
+		log.Printf("stream peer connection state: %s", pp.String())
 		switch pp {
 		case webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
 			if err := c.Close(); err != nil {
 				log.Print(err)
 			}
 		}
+	})
+	peerConnection.OnICEConnectionStateChange(func(state webrtc.ICEConnectionState) {
+		log.Printf("stream ICE connection state: %s", state.String())
 	})
 
 	p.SignalPeerConnections()

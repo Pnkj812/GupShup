@@ -37,24 +37,24 @@ function connect(stream) {
         iceServers: [
             { urls: "stun:stun.relay.metered.ca:80" },
             {
-                urls: "turn:global.relay.metered.ca:80",
-                username: "141ab927b7c2666557a782fb",
-                credential: "sLTCAAKNcb0NsJg+"
+                urls: "turn:standard.relay.metered.ca:80",
+                username: TURNUsername,
+                credential: TURNPassword
             },
             {
-                urls: "turn:global.relay.metered.ca:80?transport=tcp",
-                username: "141ab927b7c2666557a782fb",
-                credential: "sLTCAAKNcb0NsJg+"
+                urls: "turn:standard.relay.metered.ca:80?transport=tcp",
+                username: TURNUsername,
+                credential: TURNPassword
             },
             {
-                urls: "turn:global.relay.metered.ca:443",
-                username: "141ab927b7c2666557a782fb",
-                credential: "sLTCAAKNcb0NsJg+"
+                urls: "turn:standard.relay.metered.ca:443",
+                username: TURNUsername,
+                credential: TURNPassword
             },
             {
-                urls: "turns:global.relay.metered.ca:443?transport=tcp",
-                username: "141ab927b7c2666557a782fb",
-                credential: "sLTCAAKNcb0NsJg+"
+                urls: "turns:standard.relay.metered.ca:443?transport=tcp",
+                username: TURNUsername,
+                credential: TURNPassword
             }
         ]
     });

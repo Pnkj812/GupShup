@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"gupshup/pkg/chat"
 	w "gupshup/pkg/webrtc"
+	"os"
 	"time"
 
 	guuid "github.com/google/uuid"
@@ -45,6 +46,8 @@ func Room(c *fiber.Ctx) error {
 		"ChatWebsocketAddr":   fmt.Sprintf("%s://%s/room/%s/chat/websocket", ws, c.Hostname(), uuid),
 		"ViewerWebsocketAddr": fmt.Sprintf("%s://%s/room/%s/viewer/websocket", ws, c.Hostname(), uuid),
 		"StreamLink":          fmt.Sprintf("%s://%s/stream/%s", c.Protocol(), c.Hostname(), suuid),
+		"TURNUsername":        os.Getenv("TURN_USERNAME"),
+		"TURNPassword":        os.Getenv("TURN_PASSWORD"),
 		"Type":                "room",
 	}, "layouts/main") // renders the web page and sends websocket url to the frontend
 }

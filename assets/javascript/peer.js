@@ -40,23 +40,23 @@ function connect(stream) {
             { urls: "stun:stun.relay.metered.ca:80" },
             {
                 urls: "turn:standard.relay.metered.ca:80",
-                username: "141ab927b7c2666557a782fb",
-                credential: "sLTCAAKNcb0NsJg+"
+                username: TURNUsername,
+                credential: TURNPassword
             },
             {
                 urls: "turn:standard.relay.metered.ca:80?transport=tcp",
-                username: "141ab927b7c2666557a782fb",
-                credential: "sLTCAAKNcb0NsJg+"
+                username: TURNUsername,
+                credential: TURNPassword
             },
             {
                 urls: "turn:standard.relay.metered.ca:443",
-                username: "141ab927b7c2666557a782fb",
-                credential: "sLTCAAKNcb0NsJg+"
+                username: TURNUsername,
+                credential: TURNPassword
             },
             {
                 urls: "turns:standard.relay.metered.ca:443?transport=tcp",
-                username: "141ab927b7c2666557a782fb",
-                credential: "sLTCAAKNcb0NsJg+"
+                username: TURNUsername,
+                credential: TURNPassword
             }
         ]
     });

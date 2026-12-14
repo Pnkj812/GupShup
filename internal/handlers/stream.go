@@ -3,6 +3,7 @@ package handlers
 import (
 	"fmt"
 	w "gupshup/pkg/webrtc"
+	"os"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -34,6 +35,8 @@ func Stream(c *fiber.Ctx) error { // serves the streaming page fr the users if i
 			"StreamWebsocketAddr": fmt.Sprintf("%s://%s/stream/%s/websocket", ws, c.Hostname(), suuid),        // 1.videostreamsocket
 			"ChatWebsocketAddr":   fmt.Sprintf("%s://%s/stream/%s/chat/websocket", ws, c.Hostname(), suuid),   //2. chat socket
 			"ViewerWebsocketAddr": fmt.Sprintf("%s://%s/stream/%s/viewer/websocket", ws, c.Hostname(), suuid), //3. viewer count socket
+			"TURNUsername":        os.Getenv("TURN_USERNAME"),
+			"TURNPassword":        os.Getenv("TURN_PASSWORD"),
 			"Type":                "stream",
 		}, "layouts/main")
 	}

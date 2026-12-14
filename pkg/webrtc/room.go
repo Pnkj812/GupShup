@@ -79,6 +79,7 @@ func RoomConn(c *websocket.Conn, p *Peers) {
 
 	// If PeerConnection is closed remove it from global list
 	peerConnection.OnConnectionStateChange(func(pp webrtc.PeerConnectionState) {
+		log.Printf("room peer connection state: %s", pp.String())
 		switch pp {
 		case webrtc.PeerConnectionStateFailed, webrtc.PeerConnectionStateClosed:
 			// End the signalling read loop so deferred cleanup removes this peer
@@ -88,8 +89,12 @@ func RoomConn(c *websocket.Conn, p *Peers) {
 			}
 		}
 	})
+	peerConnection.OnICEConnectionStateChange(func(state webrtc.ICEConnectionState) {
+		log.Printf("room ICE connection state: %s", state.String())
+	})
 
 	peerConnection.OnTrack(func(t *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
+		log.Printf("room received %s track %q", t.Kind().String(), t.ID())
 		// Create a track to fan out our incoming video to all peers
 		trackLocal := p.AddTrack(t)
 		if trackLocal == nil {
